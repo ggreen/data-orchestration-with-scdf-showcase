@@ -1,5 +1,7 @@
 # MySQL to Postgres Upsert to Iceberg Sink Pipeline
 
+![img_6.png](img_6.png)
+
 Building Project
 Download (first time only)
 
