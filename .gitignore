@@ -1,4 +1,6 @@
 target/
+.vscode/
+org.eclipse.jdt.apt.core.prefs
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
