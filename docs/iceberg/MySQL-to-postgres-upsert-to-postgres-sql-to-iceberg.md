@@ -60,7 +60,7 @@ Financial Database Schema Setup
 Connect to MySQL container:
 
 ```shell
-./deployment/local/podman/valkey/mysql-cli.sh
+./deployment/local/podman/mysql/mysql-cli.sh
 ```
 
 Create schema and insert sample Financial trade settlement data:
@@ -116,13 +116,23 @@ CREATE TABLE financial.settlement_positions (
 RootUser: admin
 RootPass: password123
 
+Create bucket named
 
+**iceberg-bucket**
+
+![img_5.png](img_5.png)
 
 4. Register Apps in Data Flow
 
+Open the Data Flow dashboard
 
 Register Valkey Sink in Data Flow
 
+```shell
+open http://localhost:9393/dashboard/index.html#/apps
+```
+
+Click add applications
 
 Use the following properties
 
@@ -174,6 +184,7 @@ Add Applications
 mysql-to-iceberg=jdbc --update="update trade_settlement set processed_flg = 'Y';" --query="SELECT *  FROM trade_settlement  WHERE processed_flg <> 'Y'     OR processed_flg IS NULL;" --password=root  --username=root --url="jdbc:mariadb://localhost:3306/mysql?allowPublicKeyRetrieval=true&useSSL=false" --spring.sql.init.platform=mysql  --fixed-delay=1000 | postgres-query --query.processor.sql="SELECT :trade_id as trade_id, :cusip as cusip, :shares as shares, :settlement_amount as settlement_amount, lower(:participant_id) as participant_id, lower(:settlement_status) as settlement_status, :last_updated as last_updated,:processed_flg as processed_flg;" --spring.datasource.username=postgres --spring.datasource.url="jdbc:postgresql://localhost:5432/postgres" | iceberg-s3-sink --server.port=9099 --spring.config.import="optional:file:/Users/Projects/solutions/Spring/data-flow/dev/data-orchestration-with-scdf-showcase/applications/sinks/iceberg-s3-sink/src/main/resources/application-finanicial-settlement.yml"
 ```
 
+![img_1.png](img_1.png)
 
 TAP to valkey
 
@@ -181,9 +192,14 @@ TAP to valkey
 mysql-to-valkey=:mysql-to-iceberg.postgres-query > valkey-sink --valKey.consumer.key.prefix="trade_settlement-" --valKey.consumer.key.field="trade_id"
 ```
 
+![img_2.png](img_2.png)
 
 
-Send existing records
+
+## CDC Test
+
+
+Send existing records in mysql-cli
 
 ```sql
 select * from trade_settlement;
@@ -191,6 +207,17 @@ select * from trade_settlement;
 ```sql
 update trade_settlement set processed_flg = 'N';
 ```
+
+The key will be sync to IceBerg and Valkey
+
+
+Valkey Keys
+
+![img_3.png](img_3.png)
+
+IceBerg Records
+
+![img_4.png](img_4.png)
 
 
 Testing Data Pipeline Flow
@@ -211,6 +238,8 @@ INSERT INTO trade_settlement (trade_id, cusip, participant_id, shares, settlemen
 
 2. Verify processed_flg = Y
 
+in MySQL
+
 ```SQL
 SELECT * FROM trade_settlement;
 ```
@@ -221,3 +250,23 @@ SELECT * FROM trade_settlement;
 
 4. Check Iceberg metadata generated inside MinIO container:
 
+Check Valkey Delete
+
+
+
+
+----------------
+
+Retest
+
+In Mysql 
+
+```shell
+update trade_settlement set processed_flg = 'N';
+```
+
+in MySQL
+
+```SQL
+SELECT * FROM trade_settlement;
+```
